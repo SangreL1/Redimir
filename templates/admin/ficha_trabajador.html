@@ -15,8 +15,19 @@
     </a>
 </div>
 
+{% if messages %}
+<div class="mb-3">
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags|default:'info' }} alert-dismissible fade show" role="alert" style="border-radius:10px;">
+        {{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 <div class="row g-4">
-    <!-- Perfil y Acciones -->
+    <!-- ═══ Columna lateral: Perfil + Accesos ═══════════════════════════════ -->
     <div class="col-12 col-md-4">
         <div class="card-redimir sticky-top" style="top:2rem;">
             <div class="text-center mb-4">
@@ -52,14 +63,15 @@
                 </div>
                 <div class="d-flex justify-content-between mb-2">
                     <span style="color:var(--text-muted);font-size:.85rem;">Email</span>
-                    <span style="font-size:.85rem;">{{ trabajador.email|default:"—”" }}</span>
+                    <span style="font-size:.85rem;">{{ trabajador.email|default:"—" }}</span>
                 </div>
                 <div class="d-flex justify-content-between">
                     <span style="color:var(--text-muted);font-size:.85rem;">Teléfono</span>
-                    <span style="font-size:.85rem;">{{ trabajador.telefono|default:"—”" }}</span>
+                    <span style="font-size:.85rem;">{{ trabajador.telefono|default:"—" }}</span>
                 </div>
             </div>
 
+            <!-- Modificar accesos (rol / estado / bloquear / eliminar) -->
             <div class="mt-4 pt-3" style="border-top:1px solid var(--dark-border);">
                 <div class="section-title mb-3" style="font-size:.85rem;">Modificar Accesos</div>
                 <form method="post" action="">
@@ -83,19 +95,25 @@
                     <button type="submit" name="accion" value="guardar" class="btn-green btn w-100 mb-2">
                         <i class="fas fa-save me-1"></i>Guardar Cambios
                     </button>
-                    
                     <div class="d-flex gap-2">
                         {% if trabajador.is_active %}
-                        <button type="submit" name="accion" value="bloquear" class="btn-outline-green btn w-100" style="color:#f59e0b;border-color:rgba(245, 158, 11, 0.3);" onclick="return confirm('¿Bloquear acceso a este usuario?');">
+                        <button type="submit" name="accion" value="bloquear"
+                                class="btn-outline-green btn w-100"
+                                style="color:#f59e0b;border-color:rgba(245,158,11,.3);"
+                                onclick="return confirm('¿Bloquear acceso a este usuario?');">
                             <i class="fas fa-ban me-1"></i>Bloquear
                         </button>
                         {% else %}
-                        <button type="submit" name="accion" value="desbloquear" class="btn-green btn w-100" style="background:rgba(34,197,94,.15);color:var(--primary);" onclick="return confirm('¿Restaurar acceso a este usuario?');">
+                        <button type="submit" name="accion" value="desbloquear"
+                                class="btn-green btn w-100"
+                                style="background:rgba(34,197,94,.15);color:var(--primary);"
+                                onclick="return confirm('¿Restaurar acceso a este usuario?');">
                             <i class="fas fa-unlock me-1"></i>Desbloquear
                         </button>
                         {% endif %}
-                        
-                        <button type="submit" name="accion" value="eliminar" class="btn-danger-soft btn w-100" onclick="return confirm('¡PELIGRO! ¿Estás seguro de eliminar a {{ trabajador.nombre_completo }} permanentemente?');">
+                        <button type="submit" name="accion" value="eliminar"
+                                class="btn-danger-soft btn w-100"
+                                onclick="return confirm('¡PELIGRO! ¿Eliminar a {{ trabajador.nombre_completo }} permanentemente?');">
                             <i class="fas fa-trash-alt me-1"></i>Eliminar
                         </button>
                     </div>
@@ -104,11 +122,114 @@
         </div>
     </div>
 
-    <!-- Panel de Actividad -->
+    <!-- ═══ Columna principal ════════════════════════════════════════════════ -->
     <div class="col-12 col-md-8">
+
+        <!-- ── FORMULARIO EDITAR PERFIL ───────────────────────────────────── -->
+        <div class="card-redimir mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="section-title mb-0">
+                    <i class="fas fa-user-edit me-2" style="color:var(--primary);"></i>Editar Perfil
+                </div>
+                <button type="button" id="toggleEditBtn"
+                        class="btn btn-sm btn-outline-secondary"
+                        style="font-size:.8rem;border-radius:8px;"
+                        onclick="toggleEditForm()">
+                    <i class="fas fa-chevron-down me-1"></i>Expandir
+                </button>
+            </div>
+
+            <div id="editProfileForm" style="display:none;">
+                <form method="post" action="">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="editar_perfil">
+
+                    <!-- Datos personales -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" style="font-size:.82rem;font-weight:600;">Nombre *</label>
+                            <input type="text" name="nombre" class="form-control"
+                                   value="{{ trabajador.nombre }}" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" style="font-size:.82rem;font-weight:600;">Apellido *</label>
+                            <input type="text" name="apellido" class="form-control"
+                                   value="{{ trabajador.apellido }}">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" style="font-size:.82rem;font-weight:600;">RUT</label>
+                            <input type="text" name="rut" class="form-control"
+                                   value="{{ trabajador.rut }}" placeholder="12.345.678-9">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" style="font-size:.82rem;font-weight:600;">Email</label>
+                            <input type="email" name="email" class="form-control"
+                                   value="{{ trabajador.email|default:'' }}"
+                                   placeholder="correo@ejemplo.com">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" style="font-size:.82rem;font-weight:600;">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control"
+                                   value="{{ trabajador.telefono|default:'' }}"
+                                   placeholder="+56 9 1234 5678">
+                        </div>
+                    </div>
+
+                    <!-- Cambio de contraseña (opcional) -->
+                    <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:1rem;">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <i class="fas fa-key" style="color:#f59e0b;"></i>
+                            <strong style="font-size:.85rem;">Cambiar Contraseña</strong>
+                            <span style="font-size:.78rem;color:var(--text-muted);">
+                                — dejar en blanco para no modificarla
+                            </span>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" style="font-size:.82rem;font-weight:600;">Nueva Contraseña</label>
+                                <div class="input-group">
+                                    <input type="password" name="nueva_password" id="nueva_password"
+                                           class="form-control" placeholder="Mínimo 6 caracteres"
+                                           autocomplete="new-password">
+                                    <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                                            onclick="togglePassVis('nueva_password','icon_p1')"
+                                            style="border-radius:0 8px 8px 0;">
+                                        <i class="fas fa-eye" id="icon_p1"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label" style="font-size:.82rem;font-weight:600;">Repetir Contraseña</label>
+                                <div class="input-group">
+                                    <input type="password" name="nueva_password2" id="nueva_password2"
+                                           class="form-control" placeholder="Repite la contraseña"
+                                           autocomplete="new-password">
+                                    <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                                            onclick="togglePassVis('nueva_password2','icon_p2')"
+                                            style="border-radius:0 8px 8px 0;">
+                                        <i class="fas fa-eye" id="icon_p2"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="passMatch" class="mt-2" style="font-size:.8rem;display:none;"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                onclick="toggleEditForm()">Cancelar</button>
+                        <button type="submit" class="btn-green btn btn-sm">
+                            <i class="fas fa-save me-1"></i>Guardar Perfil
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- ─────────────────────────────────────────────────────────────────── -->
+
         {% if trabajador.rol == 'recolector' %}
-        
-        <!-- KPIs de Recolector -->
+
+        <!-- KPIs -->
         <div class="row g-3 mb-4">
             <div class="col-6 col-md-3">
                 <div class="card-redimir text-center py-3">
@@ -145,7 +266,7 @@
             <div class="col-12 col-lg-8">
                 <div class="card-redimir" style="height:100%;">
                     <div class="section-title">Actividad (Últimos 7 días)</div>
-                    <div class="chart-container" style="position:relative; height:250px; width:100%;">
+                    <div class="chart-container" style="position:relative;height:250px;width:100%;">
                         <canvas id="trendChart"></canvas>
                     </div>
                 </div>
@@ -153,14 +274,14 @@
             <div class="col-12 col-lg-4">
                 <div class="card-redimir" style="height:100%;">
                     <div class="section-title">Tipos de Residuo (Mes)</div>
-                    <div class="chart-container" style="position:relative; height:250px; width:100%;">
+                    <div class="chart-container" style="position:relative;height:250px;width:100%;">
                         <canvas id="typeChart"></canvas>
                     </div>
                 </div>
             </div>
         </div>
-        
-        <!-- Historial de Recolecciones -->
+
+        <!-- Historial -->
         <div class="card-redimir">
             <div class="section-title">Historial de Recolecciones (Últimas 30)</div>
             <div class="table-responsive">
@@ -197,7 +318,6 @@
             </div>
         </div>
         {% else %}
-        <!-- Admin -->
         <div class="card-redimir text-center py-5 text-muted">
             <i class="fas fa-shield-alt" style="font-size:3rem;margin-bottom:1rem;opacity:.5;"></i>
             <h4 style="font-weight:700;">Administrador del Sistema</h4>
@@ -211,14 +331,74 @@
 {% endblock %}
 
 {% block extra_js %}
+<script>
+// ── Toggle panel editar perfil ───────────────────────────────────────────────
+function toggleEditForm() {
+    const form = document.getElementById('editProfileForm');
+    const btn  = document.getElementById('toggleEditBtn');
+    const open = form.style.display !== 'none';
+    form.style.display = open ? 'none' : 'block';
+    btn.innerHTML = open
+        ? '<i class="fas fa-chevron-down me-1"></i>Expandir'
+        : '<i class="fas fa-chevron-up me-1"></i>Colapsar';
+}
+
+// ── Mostrar / ocultar contraseña ─────────────────────────────────────────────
+function togglePassVis(inputId, iconId) {
+    const inp  = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.classList.replace('fa-eye', 'fa-eye-slash');
+    } else {
+        inp.type = 'password';
+        icon.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+}
+
+// ── Indicador coincidencia contraseñas ───────────────────────────────────────
+(function () {
+    const p1  = document.getElementById('nueva_password');
+    const p2  = document.getElementById('nueva_password2');
+    const msg = document.getElementById('passMatch');
+    if (!p1 || !p2 || !msg) return;
+
+    function check() {
+        if (!p1.value && !p2.value) { msg.style.display = 'none'; return; }
+        msg.style.display = 'block';
+        if (p1.value === p2.value) {
+            msg.innerHTML = '<i class="fas fa-check-circle" style="color:#22c55e;"></i> Las contraseñas coinciden';
+            msg.style.color = '#22c55e';
+        } else {
+            msg.innerHTML = '<i class="fas fa-times-circle" style="color:#ef4444;"></i> Las contraseñas no coinciden';
+            msg.style.color = '#ef4444';
+        }
+    }
+    p1.addEventListener('input', check);
+    p2.addEventListener('input', check);
+})();
+
+// ── Si hay mensajes de error, expandir el formulario automáticamente ─────────
+{% if messages %}
+(function () {
+    var hasMsg = true;
+    if (hasMsg) {
+        var f = document.getElementById('editProfileForm');
+        var b = document.getElementById('toggleEditBtn');
+        if (f) f.style.display = 'block';
+        if (b) b.innerHTML = '<i class="fas fa-chevron-up me-1"></i>Colapsar';
+    }
+})();
+{% endif %}
+</script>
+
 {% if trabajador.rol == 'recolector' %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.font.family = 'Inter, sans-serif';
 
-    const trendCtx = document.getElementById('trendChart').getContext('2d');
-    new Chart(trendCtx, {
+    new Chart(document.getElementById('trendChart').getContext('2d'), {
         type: 'line',
         data: {
             labels: {{ trend_labels|safe }},
@@ -229,8 +409,7 @@
                 backgroundColor: 'rgba(59,130,246,0.1)',
                 borderWidth: 2,
                 pointBackgroundColor: '#3b82f6',
-                fill: true,
-                tension: 0.3
+                fill: true, tension: 0.3
             }]
         },
         options: {
@@ -239,18 +418,17 @@
                 y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
                 x: { grid: { display: false } }
             },
-            plugins: { legend: { display:false } }
+            plugins: { legend: { display: false } }
         }
     });
 
-    const typeCtx = document.getElementById('typeChart').getContext('2d');
-    new Chart(typeCtx, {
+    new Chart(document.getElementById('typeChart').getContext('2d'), {
         type: 'doughnut',
         data: {
             labels: {{ tipos_labels|safe }},
             datasets: [{
                 data: {{ tipos_values|safe }},
-                backgroundColor: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#a855f7'],
+                backgroundColor: ['#22c55e','#3b82f6','#f59e0b','#ef4444','#a855f7'],
                 borderWidth: 2, borderColor: '#1e293b'
             }]
         },

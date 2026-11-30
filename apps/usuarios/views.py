@@ -375,33 +375,82 @@ class FichaTrabajadorView(View):
         })
 
     def post(self, request, pk):
-        """Change role, estado, block or delete directly from ficha."""
+        """Change role, estado, block, delete or edit profile from ficha."""
         if not _es_admin(request.user):
             return redirect('dashboard')
-            
+
         trabajador = get_object_or_404(Usuario, pk=pk)
         accion = request.POST.get('accion', 'guardar')
-        
+
         if accion == 'eliminar':
             nombre = trabajador.nombre_completo
             trabajador.delete()
             messages.success(request, f'La cuenta de {nombre} fue eliminada permanentemente del sistema.')
             return redirect('buscar-trabajador')
-            
+
         elif accion == 'bloquear':
             trabajador.is_active = False
             trabajador.estado = 'rechazado'
             trabajador.save()
             messages.warning(request, f'La cuenta de {trabajador.nombre_completo} ha sido bloqueada/desactivada.')
-            
+
         elif accion == 'desbloquear':
             trabajador.is_active = True
             trabajador.estado = 'aprobado'
             trabajador.save()
             messages.success(request, f'La cuenta de {trabajador.nombre_completo} ha sido reactivada.')
-            
-        else: # Guardar cambios form
-            nuevo_rol  = request.POST.get('rol')
+
+        elif accion == 'editar_perfil':
+            # ── Editar datos personales ──────────────────────────────────────
+            from apps.usuarios.utils import formatear_rut
+
+            nombre   = request.POST.get('nombre', '').strip()
+            apellido = request.POST.get('apellido', '').strip()
+            email    = request.POST.get('email', '').strip()
+            telefono = request.POST.get('telefono', '').strip()
+            rut_nuevo = formatear_rut(request.POST.get('rut', '').strip()) if request.POST.get('rut', '').strip() else trabajador.rut
+
+            errores = []
+            if not nombre:
+                errores.append('El nombre no puede estar vacío.')
+            if not apellido:
+                errores.append('El apellido no puede estar vacío.')
+
+            # Verificar RUT duplicado (si cambió)
+            if rut_nuevo != trabajador.rut and Usuario.objects.filter(rut=rut_nuevo).exclude(pk=pk).exists():
+                errores.append(f'Ya existe otro usuario con el RUT {rut_nuevo}.')
+
+            # Verificar email duplicado (si no está vacío y cambió)
+            if email and email != trabajador.email and Usuario.objects.filter(email=email).exclude(pk=pk).exists():
+                errores.append(f'El email {email} ya está en uso por otro usuario.')
+
+            # ── Cambio de contraseña (opcional) ──────────────────────────────
+            nueva_password  = request.POST.get('nueva_password', '')
+            nueva_password2 = request.POST.get('nueva_password2', '')
+            cambiar_pass = bool(nueva_password)
+
+            if cambiar_pass:
+                if len(nueva_password) < 6:
+                    errores.append('La nueva contraseña debe tener al menos 6 caracteres.')
+                elif nueva_password != nueva_password2:
+                    errores.append('Las contraseñas nuevas no coinciden.')
+
+            if errores:
+                for e in errores:
+                    messages.error(request, e)
+            else:
+                trabajador.nombre   = nombre
+                trabajador.apellido = apellido
+                trabajador.email    = email
+                trabajador.telefono = telefono
+                trabajador.rut      = rut_nuevo
+                if cambiar_pass:
+                    trabajador.set_password(nueva_password)
+                trabajador.save()
+                messages.success(request, f'Perfil de {trabajador.nombre_completo} actualizado correctamente.')
+
+        else:  # guardar (rol/estado)
+            nuevo_rol    = request.POST.get('rol')
             nuevo_estado = request.POST.get('estado')
             if nuevo_rol in dict(Usuario.ROLES):
                 trabajador.rol = nuevo_rol
