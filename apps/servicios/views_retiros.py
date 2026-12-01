@@ -171,6 +171,7 @@ def retiros_lista(request):
 
     context = {
         'page_obj': page_obj,
+        'is_paginated': page_obj.has_other_pages(),
         'tickets': page_obj,
         'kpis': kpis,
         'total_tickets': total_tickets,
