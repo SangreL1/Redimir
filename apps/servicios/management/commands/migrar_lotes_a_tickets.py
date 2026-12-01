@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import Q
 from apps.lotes.models import Lote
 from apps.servicios.models import TicketRetiro, DetalleMaterialTicket, CatalogoMaterialRetiro
 
@@ -27,10 +28,13 @@ class Command(BaseCommand):
         material_plastico = CatalogoMaterialRetiro.objects.filter(nombre__icontains='PET').first()
         material_carton = CatalogoMaterialRetiro.objects.filter(nombre__icontains='Cartón').first()
         material_chatarra = CatalogoMaterialRetiro.objects.filter(nombre__icontains='Chatarra').first()
+        material_escombros = CatalogoMaterialRetiro.objects.filter(
+            Q(nombre__icontains='Escombros') | Q(nombre__icontains='RESCON')
+        ).first()
 
         MAPA_CATALOGO = {
             'basura': material_domesticos or material_generales,
-            'escombros': material_escombros,
+            'escombros': material_escombros or material_generales,
             'plastico': material_plastico or material_generales,
             'metal': material_chatarra or material_generales,
             'papel': material_carton or material_generales,
