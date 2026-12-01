@@ -418,9 +418,10 @@ def retiro_crear(request):
                 'observaciones': ticket_copiado.observaciones,
             })
             detalles_copiados = _serializar_detalles_ticket(ticket_copiado)
+            origen_txt = "último retiro" if copiar_param == 'ultimo' else "retiro seleccionado"
             messages.info(
                 request,
-                f"📋 Se copiaron los datos del último retiro (Ticket #{ticket_copiado.numero_ticket} — {ticket_copiado.empresa.nombre}). "
+                f"📋 Se copiaron los datos del {origen_txt} (Ticket #{ticket_copiado.numero_ticket} — {ticket_copiado.empresa.nombre}). "
                 f"Ingresa el nuevo N° de Ticket Báscula y adjunta el comprobante."
             )
         else:
