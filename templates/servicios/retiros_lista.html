@@ -25,6 +25,9 @@
             <a href="{% url 'retiros-informe' %}" class="btn btn-outline-primary">
                 <i class="fas fa-table me-1"></i> Informe Consolidado
             </a>
+            <a href="{% url 'retiro-crear' %}?copiar=ultimo" class="btn btn-outline-success" style="font-weight:600;" title="Crear nuevo ticket copiando los datos del último retiro">
+                <i class="fas fa-copy me-1"></i> Copiar Último
+            </a>
             <a href="{% url 'retiro-crear' %}" class="btn btn-success" style="background-color:#95BF3C; border-color:#84ab34; font-weight:600;">
                 <i class="fas fa-plus-circle me-1"></i> Registrar Ticket
             </a>

@@ -54,6 +54,22 @@ def _sincronizar_edp_ticket(ticket, usuario=None):
         pass
 
 
+def _serializar_detalles_ticket(ticket):
+    """Serializa los detalles de un TicketRetiro para precargar el formulario de retiro."""
+    detalles = []
+    for det in ticket.detalles.select_related('material').all().order_by('id'):
+        is_custom = bool(det.descripcion_otro or (det.material and det.material.nombre == 'Otro (Especificar)'))
+        detalles.append({
+            'material_id': 'otro' if is_custom else det.material.id,
+            'es_otro': is_custom,
+            'descripcion_otro': det.descripcion_otro,
+            'peso_kg': det.peso_kg,
+            'cantidad_unidades': det.cantidad_unidades,
+            'observaciones': det.observaciones,
+        })
+    return detalles
+
+
 def _es_admin(user):
     if not user or not user.is_authenticated:
         return False
@@ -299,6 +315,9 @@ def retiro_crear(request):
         else:
             empresa_default = empresas_disponibles.first()
 
+    detalles_copiados = []
+    ticket_copiado = None
+
     if request.method == 'POST':
         form = TicketRetiroForm(request.POST, request.FILES)
         if form.is_valid():
@@ -377,13 +396,43 @@ def retiro_crear(request):
         else:
             messages.error(request, "⚠️ Por favor corrige los errores en el formulario.")
     else:
-        servicios_default = empresa_default.get_servicios_predeterminados_list() if empresa_default else Empresa.SERVICIOS_ESTANDAR
-        form = TicketRetiroForm(initial={
-            'fecha': timezone.now().date(),
-            'empresa': empresa_default,
-            'tipo_residuo': 'Reciclaje',
-            'tipo_servicio': servicios_default[0] if servicios_default else 'Áreas Productivas'
-        })
+        copiar_param = request.GET.get('copiar', '').strip()
+        if copiar_param:
+            qs_copia = TicketRetiro.objects.select_related('empresa').prefetch_related('detalles__material')
+            if getattr(request.user, 'rol', '') == 'empresa' and getattr(request.user, 'empresa', None):
+                qs_copia = qs_copia.filter(empresa=request.user.empresa)
+            if copiar_param == 'ultimo':
+                ticket_copiado = qs_copia.order_by('-id').first()
+            elif copiar_param.isdigit():
+                ticket_copiado = qs_copia.filter(pk=int(copiar_param)).first()
+
+        if ticket_copiado:
+            form = TicketRetiroForm(initial={
+                'empresa': ticket_copiado.empresa,
+                'fecha': ticket_copiado.fecha,
+                'faena_area': ticket_copiado.faena_area,
+                'operador_responsable': ticket_copiado.operador_responsable,
+                'tipo_servicio': ticket_copiado.tipo_servicio,
+                'tipo_residuo': ticket_copiado.tipo_residuo,
+                'peso_total_ticket': ticket_copiado.peso_total_ticket,
+                'observaciones': ticket_copiado.observaciones,
+            })
+            detalles_copiados = _serializar_detalles_ticket(ticket_copiado)
+            messages.info(
+                request,
+                f"📋 Se copiaron los datos del último retiro (Ticket #{ticket_copiado.numero_ticket} — {ticket_copiado.empresa.nombre}). "
+                f"Ingresa el nuevo N° de Ticket Báscula y adjunta el comprobante."
+            )
+        else:
+            if copiar_param:
+                messages.warning(request, "No se encontró un retiro previo para copiar.")
+            servicios_default = empresa_default.get_servicios_predeterminados_list() if empresa_default else Empresa.SERVICIOS_ESTANDAR
+            form = TicketRetiroForm(initial={
+                'fecha': timezone.now().date(),
+                'empresa': empresa_default,
+                'tipo_residuo': 'Reciclaje',
+                'tipo_servicio': servicios_default[0] if servicios_default else 'Áreas Productivas'
+            })
 
     empresas_servicios_map = {
         str(emp.id): emp.get_servicios_predeterminados_list()
@@ -398,7 +447,8 @@ def retiro_crear(request):
         'empresas_servicios_json': json.dumps(empresas_servicios_map),
         'lista_operadores': _obtener_lista_operadores(),
         'modo_edicion': False,
-        'detalles_existentes': [],
+        'detalles_existentes': detalles_copiados,
+        'ticket_copiado': ticket_copiado,
     })
 
 
@@ -496,17 +546,7 @@ def retiro_editar(request, pk):
     else:
         form = TicketRetiroForm(instance=ticket)
 
-    detalles_existentes = []
-    for det in ticket.detalles.select_related('material').all().order_by('id'):
-        is_custom = bool(det.descripcion_otro or (det.material and det.material.nombre == 'Otro (Especificar)'))
-        detalles_existentes.append({
-            'material_id': 'otro' if is_custom else det.material.id,
-            'es_otro': is_custom,
-            'descripcion_otro': det.descripcion_otro,
-            'peso_kg': det.peso_kg,
-            'cantidad_unidades': det.cantidad_unidades,
-            'observaciones': det.observaciones,
-        })
+    detalles_existentes = _serializar_detalles_ticket(ticket)
 
     empresas_servicios_map = {
         str(emp.id): emp.get_servicios_predeterminados_list()
