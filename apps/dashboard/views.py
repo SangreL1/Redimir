@@ -291,12 +291,12 @@ class DashboardOperadorView(View):
         # Notificaciones recientes
         notifs_recientes = request.user.notificaciones.filter(leida=False).order_by('-fecha_creacion')[:5]
 
-        # Tickets y retiros del nuevo sistema
+        # Tickets y retiros del nuevo sistema (últimos subidos primero)
         mis_tickets = TicketRetiro.objects.filter(
             Q(usuario_registro=request.user) | Q(servicio__operador=request.user)
-        ).select_related('empresa').order_by('-fecha', '-id')[:15]
+        ).select_related('empresa').order_by('-id')[:15]
         if not mis_tickets.exists():
-            mis_tickets = TicketRetiro.objects.select_related('empresa').order_by('-fecha', '-id')[:15]
+            mis_tickets = TicketRetiro.objects.select_related('empresa').order_by('-id')[:15]
 
         total_tickets = TicketRetiro.objects.filter(
             Q(usuario_registro=request.user) | Q(servicio__operador=request.user)

@@ -71,7 +71,17 @@ def retiros_lista(request):
     Bandeja de Tickets y Retiros de Residuos.
     Multi-empresa: Los administradores ven todas las empresas; usuarios de empresa ven la suya.
     """
-    tickets = TicketRetiro.objects.select_related('empresa').prefetch_related('detalles__material').all().order_by('-fecha', '-id')
+    # Ordenamiento (por defecto: últimos ingresados al sistema primero)
+    orden = request.GET.get('orden', 'recientes').strip()
+    if orden == 'fecha_desc':
+        order_fields = ('-fecha', '-id')
+    elif orden == 'fecha_asc':
+        order_fields = ('fecha', 'id')
+    else:
+        orden = 'recientes'
+        order_fields = ('-id',)
+
+    tickets = TicketRetiro.objects.select_related('empresa').prefetch_related('detalles__material').all().order_by(*order_fields)
 
     # Restricción multi-empresa
     if getattr(request.user, 'rol', '') == 'empresa' and getattr(request.user, 'empresa', None):
@@ -91,7 +101,8 @@ def retiros_lista(request):
             Q(numero_ticket__icontains=q) |
             Q(observaciones__icontains=q) |
             Q(empresa__nombre__icontains=q) |
-            Q(faena_area__icontains=q)
+            Q(faena_area__icontains=q) |
+            Q(operador_responsable__icontains=q)
         )
     if empresa_id:
         tickets = tickets.filter(empresa_id=empresa_id)
@@ -183,6 +194,7 @@ def retiros_lista(request):
             'tipo_residuo': residuo_f,
             'desde': desde_f,
             'hasta': hasta_f,
+            'orden': orden,
         }
     }
     return render(request, 'servicios/retiros_lista.html', context)
