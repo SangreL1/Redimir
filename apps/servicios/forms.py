@@ -9,7 +9,7 @@ class TicketRetiroForm(forms.ModelForm):
         fields = [
             'empresa', 'numero_ticket', 'fecha', 'faena_area',
             'operador_responsable',
-            'tipo_servicio', 'tipo_residuo', 'peso_total_ticket',
+            'tipo_servicio', 'peso_total_ticket',
             'respaldo_ticket', 'observaciones',
         ]
         widgets = {
@@ -23,7 +23,6 @@ class TicketRetiroForm(forms.ModelForm):
                 'list': 'operadoresList'
             }),
             'tipo_servicio': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Áreas Productivas, Bodega APD, Puntos Verdes'}),
-            'tipo_residuo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Reciclaje, Residuos Domésticos'}),
             'peso_total_ticket': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': '0.00', 'step': 'any'}),
             'respaldo_ticket': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*,.pdf'}),
             'observaciones': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Observaciones adicionales...'}),
@@ -35,7 +34,6 @@ class TicketRetiroForm(forms.ModelForm):
             'faena_area': 'Instalación / Faena / Área',
             'operador_responsable': 'Operador / Persona Responsable',
             'tipo_servicio': 'Tipo de Servicio',
-            'tipo_residuo': 'Clasificación General del Residuo',
             'peso_total_ticket': 'Peso Total Báscula (kg) *',
             'respaldo_ticket': 'Comprobante de Pesaje (Foto / PDF) *',
             'observaciones': 'Observaciones',

@@ -4,6 +4,7 @@ import json
 import datetime
 import io
 from decimal import Decimal
+from urllib.parse import urlencode
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -11,6 +12,7 @@ from openpyxl.drawing.image import Image as OpenpyxlImage
 from PIL import Image as PILImage, ImageOps
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
@@ -86,7 +88,30 @@ def retiros_lista(request):
     """
     Bandeja de Tickets y Retiros de Residuos.
     Multi-empresa: Los administradores ven todas las empresas; usuarios de empresa ven la suya.
+    Mantiene los filtros activos en sesión hasta que el usuario pulse Limpiar.
     """
+    claves_filtro = (
+        'q', 'empresa', 'faena', 'tipo_servicio', 'tipo_residuo',
+        'fecha_desde', 'fecha_hasta', 'desde', 'hasta', 'orden', 'page'
+    )
+    if request.GET.get('limpiar') == '1':
+        request.session.pop('retiros_filtros', None)
+        return redirect('retiros-lista')
+
+    if request.GET:
+        filtros_activos = {
+            k: v.strip()
+            for k, v in request.GET.items()
+            if k in claves_filtro and v and v.strip()
+        }
+        if filtros_activos:
+            request.session['retiros_filtros'] = filtros_activos
+        else:
+            request.session.pop('retiros_filtros', None)
+    elif request.session.get('retiros_filtros'):
+        qs_guardada = urlencode(request.session['retiros_filtros'])
+        return redirect(f"{reverse('retiros-lista')}?{qs_guardada}")
+
     # Ordenamiento (por defecto: últimos ingresados al sistema primero)
     orden = request.GET.get('orden', 'recientes').strip()
     if orden == 'fecha_desc':
