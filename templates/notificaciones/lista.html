@@ -10,7 +10,7 @@
         <h1 class="page-title"><i class="fas fa-bell" style="color:var(--primary);margin-right:.5rem;"></i>Notificaciones</h1>
         <p class="page-subtitle">
             {% if sin_leer > 0 %}
-            <span class="badge-pill badge-red">{{ sin_leer }} sin leer</span>
+            <span class="badge bg-danger rounded-pill">{{ sin_leer }} sin leer</span>
             {% else %}
             Todo al día ✅
             {% endif %}
@@ -28,7 +28,7 @@
 
 <div class="card-redimir">
     {% for n in notificaciones %}
-    <div class="d-flex align-items-start gap-3 py-3 {% if not forloop.last %}border-bottom{% endif %}" style="border-color:rgba(255,255,255,.05);">
+    <div class="d-flex align-items-start gap-3 py-3 {% if not forloop.last %}border-bottom{% endif %}" style="border-color:var(--border, #e2e8f0) !important;">
 
         <!-- Icon -->
         <div style="width:42px;height:42px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
@@ -41,10 +41,10 @@
         <div style="flex:1;">
             <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
                 <div>
-                    <div style="font-weight:{% if not n.leida %}700{% else %}500{% endif %};font-size:.9rem;
-                        color:{% if not n.leida %}#f1f5f9{% else %}#94a3b8{% endif %};">
+                    <div style="font-weight:{% if not n.leida %}700{% else %}500{% endif %};font-size:.95rem;
+                        color:{% if not n.leida %}#0f172a{% else %}#475569{% endif %};">
                         {{ n.titulo }}
-                        {% if not n.leida %}<span class="badge-pill badge-red ms-2" style="font-size:.65rem;">Nueva</span>{% endif %}
+                        {% if not n.leida %}<span class="badge bg-danger rounded-pill ms-2" style="font-size:.68rem;">Nueva</span>{% endif %}
                     </div>
                     <div style="font-size:.82rem;color:var(--text-muted);margin-top:.2rem;">{{ n.mensaje }}</div>
                     <div style="font-size:.72rem;color:#475569;margin-top:.3rem;">
@@ -54,8 +54,8 @@
                 {% if not n.leida %}
                 <form method="post" action="/notificaciones/{{ n.pk }}/leer/">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-sm" style="background:rgba(255,255,255,.06);border:1px solid var(--dark-border);color:#94a3b8;border-radius:6px;">
-                        <i class="fas fa-check"></i> Leer
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" style="border-radius:6px;">
+                        <i class="fas fa-check me-1"></i>Leer
                     </button>
                 </form>
                 {% endif %}
