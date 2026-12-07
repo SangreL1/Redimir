@@ -125,6 +125,21 @@ body { background: var(--gray-bg); }
     <div class="paso-card" id="paso-2">
       <h5 class="fw-bold mb-3" style="color:var(--primary);"><i class="fas fa-weight me-2"></i>Cantidad y Fecha de Retiro</h5>
 
+      <!-- Lectura automática con IA -->
+      <div class="mb-3 p-3 rounded-3" style="background:#f0fdf4; border:1.5px dashed #86efac;">
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+          <div>
+            <div class="fw-bold" style="color:#166534; font-size:.9rem;"><i class="fas fa-magic me-1"></i>Autocompletar desde foto del ticket (IA)</div>
+            <div class="text-muted" style="font-size:.76rem;">Toma o sube la foto del ticket y rellenamos peso neto, fecha y N° de ticket.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-success fw-semibold" id="btn-ia-rsd" onclick="document.getElementById('inp-ia-rsd').click()">
+            <i class="fas fa-camera me-1"></i>Escanear Ticket
+          </button>
+        </div>
+        <input type="file" id="inp-ia-rsd" accept="image/*,.pdf" capture="environment" style="display:none;" onchange="leerTicketIARsd(this)">
+        <div id="ia-rsd-status" class="mt-2 small" style="display:none;"></div>
+      </div>
+
       <div class="mb-3">
         <label class="form-label"><i class="fas fa-calendar-alt me-1 text-success"></i>Fecha y hora en que se realizó el retiro</label>
         <input type="datetime-local" name="fecha_retiro_real" id="fecha_retiro_real" class="form-control campo-grande"
@@ -384,6 +399,74 @@ document.getElementById('form-registro').addEventListener('submit', () => {
     document.getElementById('btn-guardar').disabled = true;
     document.getElementById('btn-guardar').innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Guardando...';
 });
+
+async function leerTicketIARsd(input) {
+    if (!input.files || !input.files.length) return;
+    const file = input.files[0];
+    const status = document.getElementById('ia-rsd-status');
+    const btn = document.getElementById('btn-ia-rsd');
+    const csrf = document.querySelector('#form-registro input[name="csrfmiddlewaretoken"]').value;
+
+    btn.disabled = true;
+    status.style.display = 'block';
+    status.innerHTML = '<span class="text-primary"><i class="fas fa-spinner fa-spin me-1"></i>Analizando ticket con IA...</span>';
+
+    // Adjuntar automáticamente la foto a las evidencias del Paso 3
+    if (file.type && file.type.startsWith('image/')) {
+        try {
+            const inpFotos = document.getElementById('input-fotos');
+            const dt = new DataTransfer();
+            Array.from(inpFotos.files || []).forEach(f => dt.items.add(f));
+            dt.items.add(file);
+            inpFotos.files = dt.files;
+            mostrarPreviews(inpFotos);
+        } catch (e) {}
+    }
+
+    const fd = new FormData();
+    fd.append('archivo', file);
+
+    try {
+        const resp = await fetch('/api/tickets/leer-ia/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf },
+            body: fd,
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+            status.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-circle me-1"></i>${data.error || 'No se pudo leer el ticket.'}</span>`;
+        } else {
+            const d = data.datos || {};
+            if (d.peso_neto_kg !== null && d.peso_neto_kg !== undefined) {
+                document.getElementById('cantidad_kg').value = d.peso_neto_kg;
+            }
+            if (d.fecha) {
+                const hora = d.hora || '12:00';
+                document.getElementById('fecha_retiro_real').value = `${d.fecha}T${hora}`;
+            }
+            if (d.numero_ticket) {
+                document.getElementById('ticket_externo').value = d.numero_ticket;
+            }
+            if (d.destino_sugerido) {
+                const sel = document.getElementById('destino_receptor');
+                if (Array.from(sel.options).some(o => o.value === d.destino_sugerido)) {
+                    sel.value = d.destino_sugerido;
+                    sel.dispatchEvent(new Event('change'));
+                }
+            }
+            const resumen = [
+                d.numero_ticket ? `Ticket <strong>#${d.numero_ticket}</strong>` : null,
+                (d.peso_neto_kg !== null && d.peso_neto_kg !== undefined) ? `Peso Neto <strong>${d.peso_neto_kg} kg</strong>` : null,
+            ].filter(Boolean).join(' · ');
+            status.innerHTML = `<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Leído: ${resumen || 'Datos cargados'}. También se pre-rellenó el N° de ticket en el Paso 4.</span>`;
+        }
+    } catch (err) {
+        status.innerHTML = '<span class="text-danger"><i class="fas fa-wifi me-1"></i>Error de conexión al leer el ticket.</span>';
+    } finally {
+        btn.disabled = false;
+        input.value = '';
+    }
+}
 
 // Init primer paso
 irPaso(1);

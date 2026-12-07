@@ -14,6 +14,7 @@ from PIL import Image as PILImage, ImageOps
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.db.models import Q, Sum, Case, When, Value, IntegerField
@@ -1136,6 +1137,39 @@ def api_verificar_ticket_folio(request):
             'mensaje': f"El folio '{existente.numero_ticket}' ya fue registrado el {fecha_str} para {empresa_nom} ({peso_str})."
         })
     return JsonResponse({'existe': False})
+
+
+@login_required
+@require_POST
+def api_leer_ticket_ia(request):
+    """
+    Recibe una foto o PDF de un ticket de pesaje/báscula y extrae sus datos con Gemini Vision.
+    """
+    archivo = request.FILES.get('archivo') or request.FILES.get('imagen')
+    if not archivo:
+        return JsonResponse({'ok': False, 'error': 'No se recibió ninguna imagen o PDF.'}, status=400)
+
+    if archivo.size > 15 * 1024 * 1024:
+        return JsonResponse({'ok': False, 'error': 'El archivo supera los 15 MB permitidos.'}, status=400)
+
+    content_type = (getattr(archivo, 'content_type', '') or '').lower()
+    nombre = (getattr(archivo, 'name', '') or '').lower()
+    es_valido = (
+        content_type.startswith('image/')
+        or content_type == 'application/pdf'
+        or nombre.endswith(('.jpg', '.jpeg', '.png', '.webp', '.heic', '.pdf'))
+    )
+    if not es_valido:
+        return JsonResponse({'ok': False, 'error': 'Formato no soportado. Sube una foto (JPG/PNG) o PDF.'}, status=400)
+
+    try:
+        from .ai_ticket import leer_ticket_con_ia
+        datos = leer_ticket_con_ia(archivo)
+        return JsonResponse({'ok': True, 'datos': datos})
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({'ok': False, 'error': 'Error inesperado al procesar el ticket con IA.'}, status=500)
 
 
 @login_required

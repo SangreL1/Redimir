@@ -3,6 +3,22 @@ import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+def _env_var(key, default=''):
+    val = os.environ.get(key)
+    if val:
+        return val
+    env_path = BASE_DIR / '.env'
+    if env_path.exists():
+        for line in env_path.read_text(encoding='utf-8', errors='ignore').splitlines():
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            k, v = line.split('=', 1)
+            if k.strip() == key:
+                return v.strip().strip('"').strip("'")
+    return default
+
 SECRET_KEY = 'django-insecure-&gi#=c-^b$3(@^=@_m^g=vonwyk=dgpo2r24*3!ha3=!80$df^'
 
 DEBUG = True
@@ -157,4 +173,8 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'True') == 'True'
     CSRF_COOKIE_SECURE = os.environ.get('CSRF_COOKIE_SECURE', 'True') == 'True'
     SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', 'False') == 'True'
+
+# ── INTELIGENCIA ARTIFICIAL (Lectura automática de tickets con Gemini) ───────
+GEMINI_API_KEY = _env_var('GEMINI_API_KEY', '')
+GEMINI_MODEL = _env_var('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 

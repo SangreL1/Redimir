@@ -74,6 +74,21 @@ body { background: var(--gray-bg); }
         </select>
       </div>
 
+      <!-- Lectura automática con IA -->
+      <div class="mb-3 p-3 rounded-3" style="background:#f0fdf4; border:1.5px dashed #86efac;">
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+          <div>
+            <div class="fw-bold" style="color:#166534; font-size:.9rem;"><i class="fas fa-magic me-1"></i>Autocompletar desde foto del ticket (IA)</div>
+            <div class="text-muted" style="font-size:.76rem;">Toma o sube la foto del comprobante y rellenamos N° ticket y peso neto automáticamente.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-success fw-semibold" id="btn-ia-esc" onclick="document.getElementById('inp-ia-esc').click()">
+            <i class="fas fa-camera me-1"></i>Escanear Ticket
+          </button>
+        </div>
+        <input type="file" id="inp-ia-esc" accept="image/*,.pdf" capture="environment" style="display:none;" onchange="leerTicketIAEscombros(this)">
+        <div id="ia-esc-status" class="mt-2 small" style="display:none;"></div>
+      </div>
+
       <div class="row g-2 mb-3">
         <div class="col-8">
           <label class="form-label">Cantidad <span class="required-mark">*</span></label>
@@ -243,6 +258,71 @@ document.getElementById('form-esc').addEventListener('submit', () => {
     document.getElementById('btn-save').disabled = true;
     document.getElementById('btn-save').innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Guardando...';
 });
+
+async function leerTicketIAEscombros(input) {
+    if (!input.files || !input.files.length) return;
+    const file = input.files[0];
+    const status = document.getElementById('ia-esc-status');
+    const btn = document.getElementById('btn-ia-esc');
+    const csrf = document.querySelector('#form-esc input[name="csrfmiddlewaretoken"]').value;
+
+    btn.disabled = true;
+    status.style.display = 'block';
+    status.innerHTML = '<span class="text-primary"><i class="fas fa-spinner fa-spin me-1"></i>Analizando ticket con IA...</span>';
+
+    // Adjuntar la misma foto a la evidencia fotográfica (Paso 2) si es imagen
+    if (file.type && file.type.startsWith('image/')) {
+        try {
+            const inpFotos = document.getElementById('inp-fotos');
+            const dt = new DataTransfer();
+            Array.from(inpFotos.files || []).forEach(f => dt.items.add(f));
+            dt.items.add(file);
+            inpFotos.files = dt.files;
+            showPrev(inpFotos);
+        } catch (e) {}
+    }
+
+    const fd = new FormData();
+    fd.append('archivo', file);
+
+    try {
+        const resp = await fetch('/api/tickets/leer-ia/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf },
+            body: fd,
+        });
+        const data = await resp.json();
+        if (!data.ok) {
+            status.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-circle me-1"></i>${data.error || 'No se pudo leer el ticket.'}</span>`;
+        } else {
+            const d = data.datos || {};
+            if (d.peso_neto_kg !== null && d.peso_neto_kg !== undefined) {
+                document.getElementById('cantidad').value = d.peso_neto_kg;
+                document.getElementById('unidad-sel').value = 'kg';
+            }
+            if (d.numero_ticket) {
+                document.getElementById('ticket').value = d.numero_ticket;
+            }
+            if (d.destino_sugerido) {
+                const sel = document.getElementById('dest-sel');
+                if (Array.from(sel.options).some(o => o.value === d.destino_sugerido)) {
+                    sel.value = d.destino_sugerido;
+                    sel.dispatchEvent(new Event('change'));
+                }
+            }
+            const resumen = [
+                d.numero_ticket ? `Ticket <strong>#${d.numero_ticket}</strong>` : null,
+                (d.peso_neto_kg !== null && d.peso_neto_kg !== undefined) ? `Peso Neto <strong>${d.peso_neto_kg} kg</strong>` : null,
+            ].filter(Boolean).join(' · ');
+            status.innerHTML = `<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Leído: ${resumen || 'Datos cargados'}. Revisa y continúa.</span>`;
+        }
+    } catch (err) {
+        status.innerHTML = '<span class="text-danger"><i class="fas fa-wifi me-1"></i>Error de conexión al leer el ticket.</span>';
+    } finally {
+        btn.disabled = false;
+        input.value = '';
+    }
+}
 
 irPaso(1);
 </script>

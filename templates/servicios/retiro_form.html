@@ -96,8 +96,14 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Voucher / Ticket de Pesaje (Foto o PDF) <span class="text-danger">*</span></label>
+                            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                <label class="form-label fw-semibold mb-0">Voucher / Ticket de Pesaje (Foto o PDF) <span class="text-danger">*</span></label>
+                                <button type="button" id="btnLeerTicketIA" class="btn btn-sm btn-outline-success py-0 px-2 fw-semibold" style="font-size:0.75rem;" title="Leer foto o PDF con IA para rellenar N° ticket y peso neto">
+                                    <i class="fas fa-magic me-1"></i>Leer Ticket con IA
+                                </button>
+                            </div>
                             {{ form.respaldo_ticket }}
+                            <div id="iaTicketStatus" class="mt-2 small" style="display:none;"></div>
                             {% if form.respaldo_ticket.errors %}<div class="text-danger small mt-1">{{ form.respaldo_ticket.errors }}</div>{% endif %}
                             {% if ticket.respaldo_ticket %}
                             <div class="mt-2 small text-muted">
@@ -735,6 +741,95 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Inicializar al cargar
     updateServiciosChips(false);
+
+    // ── Lectura automática de Ticket / Voucher con IA (Gemini Vision) ──
+    const respaldoInput = document.getElementById('id_respaldo_ticket');
+    const btnLeerIA = document.getElementById('btnLeerTicketIA');
+    const iaStatus = document.getElementById('iaTicketStatus');
+
+    async function procesarTicketConIA() {
+        if (!respaldoInput || !respaldoInput.files || !respaldoInput.files.length) {
+            if (iaStatus) {
+                iaStatus.style.display = 'block';
+                iaStatus.innerHTML = '<span class="text-warning fw-semibold"><i class="fas fa-info-circle me-1"></i>Primero selecciona o toma la foto del voucher arriba.</span>';
+            }
+            return;
+        }
+        const file = respaldoInput.files[0];
+        const csrfInput = document.querySelector('#ticketForm input[name="csrfmiddlewaretoken"]');
+        const csrf = csrfInput ? csrfInput.value : '';
+
+        if (btnLeerIA) btnLeerIA.disabled = true;
+        if (iaStatus) {
+            iaStatus.style.display = 'block';
+            iaStatus.innerHTML = '<span class="text-primary"><i class="fas fa-spinner fa-spin me-1"></i>Leyendo ticket con IA...</span>';
+        }
+
+        const fd = new FormData();
+        fd.append('archivo', file);
+
+        try {
+            const resp = await fetch('/api/tickets/leer-ia/', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrf },
+                body: fd,
+            });
+            const data = await resp.json();
+            if (!data.ok) {
+                if (iaStatus) {
+                    iaStatus.innerHTML = `<span class="text-danger"><i class="fas fa-exclamation-circle me-1"></i>${data.error || 'No se pudo leer el ticket.'}</span>`;
+                }
+            } else {
+                const d = data.datos || {};
+                if (d.numero_ticket && ticketInput) {
+                    ticketInput.value = d.numero_ticket;
+                    verificarFolioTicket();
+                }
+                const pesoTotalInput = document.getElementById('id_peso_total_ticket');
+                if (d.peso_neto_kg !== null && d.peso_neto_kg !== undefined && pesoTotalInput) {
+                    pesoTotalInput.value = d.peso_neto_kg;
+                    pesoTotalInput.dispatchEvent(new Event('input'));
+                }
+                const fechaInput = document.getElementById('id_fecha');
+                if (d.fecha && fechaInput) {
+                    fechaInput.value = d.fecha;
+                }
+                const opInput = document.getElementById('id_operador_responsable');
+                if (d.operador && opInput && !opInput.value.trim()) {
+                    opInput.value = d.operador;
+                }
+                const partes = [
+                    d.numero_ticket ? `Folio <strong>#${d.numero_ticket}</strong>` : null,
+                    (d.peso_neto_kg !== null && d.peso_neto_kg !== undefined) ? `Peso Neto <strong>${d.peso_neto_kg} kg</strong>` : null,
+                    d.fecha ? `Fecha <strong>${d.fecha}</strong>` : null,
+                ].filter(Boolean).join(' · ');
+                if (iaStatus) {
+                    iaStatus.innerHTML = `<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>IA detectó: ${partes || 'Datos cargados'}. Verifica antes de guardar.</span>`;
+                }
+            }
+        } catch (err) {
+            if (iaStatus) {
+                iaStatus.innerHTML = '<span class="text-danger"><i class="fas fa-wifi me-1"></i>Error de conexión al leer el ticket con IA.</span>';
+            }
+        } finally {
+            if (btnLeerIA) btnLeerIA.disabled = false;
+        }
+    }
+
+    if (btnLeerIA) {
+        btnLeerIA.addEventListener('click', procesarTicketConIA);
+    }
+    if (respaldoInput) {
+        respaldoInput.addEventListener('change', function() {
+            // Auto-leer si están vacíos el N° de ticket y el peso total
+            const pesoTotalInput = document.getElementById('id_peso_total_ticket');
+            const sinTicket = !ticketInput || !ticketInput.value.trim();
+            const sinPeso = !pesoTotalInput || !pesoTotalInput.value.trim();
+            if (this.files && this.files.length && sinTicket && sinPeso) {
+                procesarTicketConIA();
+            }
+        });
+    }
 });
 </script>
 {% endblock %}
